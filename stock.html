@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock por proveedor</title>
+<meta property="og:title" content="Stock por proveedor · LP · ELEBES">
+<meta property="og:description" content="Stock de todos los productos por proveedor: depósito, pedidos sin facturar, disponible y días de stock. Se actualiza cada hora.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F2F3F5;--card:#fff;--ink:#1F2328;--ink2:#6B7280;--line:#E5E7EB;--marca:#0B5CAD;--ok:#17803A;--okf:#E3F6E8;--mid:#8A6100;--midf:#FFF4CC;--no:#B42318;--nof:#FDECEC}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --bg:#F2F3F5; } }
+:root[data-theme="dark"]{ --bg:#F2F3F5; }
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Roboto,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;line-height:1.35}
+.wrap{max-width:1300px;margin:0 auto;padding:20px 16px 40px}
+.card{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 22px;border:3px solid #111318;border-top:6px solid var(--marca)}
+.head h1{margin:0;font-size:1.4rem;font-weight:700;color:var(--marca);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.meta{font-size:.88rem;color:var(--ink2);margin-top:3px}
+.vivo{display:inline-flex;align-items:center;gap:7px;font-size:.76rem;font-weight:500;color:#1E7B34;background:#E8F6EC;border-radius:999px;padding:4px 11px 4px 9px}
+.vivo i{width:9px;height:9px;border-radius:50%;background:#2DB34A;animation:latido 2s infinite}
+.vivo.off{color:var(--ink2);background:#EEF0F3}.vivo.off i{background:#9AA1AB;animation:none}
+@keyframes latido{0%{box-shadow:0 0 0 0 rgba(45,179,74,.55)}70%{box-shadow:0 0 0 8px rgba(45,179,74,0)}100%{box-shadow:0 0 0 0 rgba(45,179,74,0)}}
+@media (prefers-reduced-motion:reduce){.vivo i{animation:none}}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:1 1 100%}
+label.sel{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:var(--marca)}
+select,input{font:inherit;font-size:.88rem;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+label.sel select{font-weight:700;font-size:.95rem;border:2px solid var(--marca);color:var(--marca);max-width:min(340px,70vw)}
+input[type=search]{flex:1 1 220px;min-width:0}
+button.dl{font:inherit;font-size:.88rem;padding:8px 14px;border:1px solid var(--marca);color:var(--marca);background:#fff;border-radius:10px;cursor:pointer;font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px;background:#111318;color:#fff}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{padding:14px 22px;border-right:1px solid #2E3138;min-width:0;cursor:pointer}.kpi:last-child{border-right:0}
+.kpi.act{box-shadow:inset 0 -4px 0 #fff}
+.kpi .l{font-size:.85rem;color:#D7D9DE}.kpi .v{font-size:1.6rem;font-weight:500;margin:6px 0 2px}.kpi .n{font-size:.82rem;color:#B9BCC4}
+h2{font-size:1.05rem;margin:22px 4px 8px;color:var(--marca)}
+h2 small{font-weight:400;color:var(--ink2);font-size:.82rem;margin-left:6px}
+button.mini{font:inherit;font-size:.78rem;margin-left:8px;padding:4px 10px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;color:var(--ink2)}
+.tw{overflow-x:auto;border:3px solid #111318;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th{background:#111318;color:#fff;font-size:.8rem;font-weight:700;text-align:left;padding:9px 10px;white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0}
+th.r{text-align:right}
+td{padding:7px 10px;border-bottom:1px solid #EDEDED;white-space:nowrap}
+td.d{white-space:normal;min-width:240px}
+.r{text-align:right}
+tr.prov td{background:var(--marca);color:#fff;font-weight:700;cursor:pointer}
+tr.prov td small{font-weight:400;color:#D6E6F7;margin-left:8px}
+tr.prov .chev{display:inline-block;width:1em;transition:transform .15s}tr.prov.ab .chev{transform:rotate(90deg)}
+.cod{display:inline-block;min-width:2.6em;margin-right:6px;padding:1px 7px;border-radius:6px;background:#E1EDFA;color:var(--marca);font-size:.85em;font-weight:700;text-align:center}
+.disp{font-weight:900}
+.est{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.78rem;font-weight:700}
+.est.no{background:var(--nof);color:var(--no)}.est.bajo{background:var(--midf);color:var(--mid)}.est.ok{background:var(--okf);color:var(--ok)}.est.quieto{background:#EEF0F3;color:var(--ink2)}
+.gris{color:#9AA1AB}
+.vac{color:var(--ink2);font-style:italic;padding:14px}
+.pie{font-size:.78rem;color:var(--ink2);margin:14px 4px}
+@media (max-width:640px){.head{padding:14px}.head h1{font-size:1.15rem}.kpi{padding:12px 14px}.kpi .v{font-size:1.3rem}td,th{padding:6px 7px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card head">
+    <div>
+      <h1><span id="titulo">Stock por proveedor</span> <span class="vivo off" id="vivo"><i></i><span id="vivoTx">Cargando…</span></span></h1>
+      <div class="meta">Stock de todos los productos de Gescom: depósito, pedidos sin facturar, disponible y para cuántos días alcanza.</div>
+    </div>
+    <div class="ctrl">
+      <label class="sel">Proveedor <select id="fProv" aria-label="Proveedor"><option value="">Todos los proveedores</option></select></label>
+      <select id="fEst" aria-label="Estado del stock">
+        <option value="">Todos los productos</option>
+        <option value="con">Con stock</option>
+        <option value="no">Sin stock</option>
+        <option value="bajo">Stock bajo (menos de 7 días)</option>
+      </select>
+      <input type="search" id="q" placeholder="Buscar producto o código" aria-label="Buscar producto">
+      <button class="dl" id="dl" type="button">⬇ Excel</button>
+    </div>
+  </div>
+  <div class="card kpis" id="kpis"></div>
+
+  <h2>Productos <small id="cuenta"></small> <button class="mini" id="abrir" type="button">Abrir todos</button><button class="mini" id="cerrar" type="button">Cerrar todos</button></h2>
+  <div class="tw"><table id="t"><thead><tr>
+    <th data-k="cod">Producto</th><th class="r" data-k="dep" title="Unidades en el depósito">Depósito</th><th class="r" data-k="pen" title="Unidades en pedidos cargados que todavía no se facturaron">Pedidos sin facturar</th>
+    <th class="r" data-k="disp" title="Depósito menos pedidos sin facturar">Disponible (u.)</th><th class="r" data-k="bul">Bultos</th><th class="r" data-k="v30">Venta 30 días</th><th class="r" data-k="dias" title="Días que alcanza el disponible al ritmo de venta de los últimos 30 días">Días de stock</th><th data-k="est">Estado</th>
+  </tr></thead><tbody></tbody></table></div>
+  <p class="pie" id="pie"></p>
+</div>
+<script>
+// Stock de todos los productos por proveedor (pedido de Bruno, 07/12/2026). Lo arma el robot de las listas (robot/actualizar.ps1,
+// cada hora de 05:20 a 20:20 de lunes a sabado) en stock-proveedores.json; la pagina lo vuelve a leer cada 2 minutos
+const RAW='https://raw.githubusercontent.com/1605-83/Lista-Precios-Octubre-2026/main/stock-proveedores.json';
+const BAJO=7;   // dias de stock por debajo de los cuales se marca "stock bajo"
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nf=(v,d=0)=>(+v).toLocaleString('es-AR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const nfu=v=>Number.isInteger(+v)? nf(v) : nf(v,1);
+const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+// la base trae acentos mal guardados (doble codificacion): se rearman los bytes y se leen como UTF-8
+const CP={'€':128,'‚':130,'ƒ':131,'„':132,'…':133,'†':134,'‡':135,'ˆ':136,'‰':137,'Š':138,'‹':139,'Œ':140,'Ž':142,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'˜':152,'™':153,'š':154,'›':155,'œ':156,'ž':158,'Ÿ':159};
+const dec=s=>{ const b=[]; for(const ch of s){ const c=ch.charCodeAt(0); b.push(c<256? c : CP[ch]); } try{ return new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(b)); }catch(e){ return s; } };
+const K='[\u0080-¿ŒœŠšŸŽžƒˆ˜–—‘’‚“”„†‡•…‰‹›€™]', RX=new RegExp('[\\u00C2-\\u00DF]'+K+'|[\\u00E2]'+K+K,'g');
+const arreglar=s=>{ s=String(s||''); for(let i=0;i<4&&RX.test(s);i++){ RX.lastIndex=0; const t=s.replace(RX,dec); if(t===s) break; s=t; } RX.lastIndex=0; return s; };
+const titulo=s=>{ s=(s||'').trim(); if(!(s===s.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(s))) return s; return s.toLowerCase().replace(/(^|[^a-záéíóúñü])([a-záéíóúñü])/g,(m,a,b)=>a+b.toUpperCase()); };
+
+let P=[], PROVS=[], corte='', firma='', abiertos=new Set(), cerrados=new Set(), ORDEN={k:'cod',dir:1}, primera=true;
+function cargar(j){
+  P=j.filas.map(f=>{ const [cod,desc,pc,pn,ub,dep,pen,v30]=f, disp=dep-pen, ritmo=v30/30;
+    const dias= ritmo>0? Math.max(0,disp)/ritmo : null;
+    const est= disp<=0? 'no' : dias!=null && dias<BAJO? 'bajo' : v30<=0? 'quieto' : 'ok';
+    return {cod, desc:arreglar(desc), pc:pc||'—', pn:titulo(arreglar(pn))||'Sin proveedor', ub:+ub||0, dep, pen, disp, v30, dias, bul: ub>1? disp/ub : null, est}; });
+  const m={}; for(const p of P) (m[p.pc]||(m[p.pc]={pc:p.pc,pn:p.pn,n:0})).n++;
+  PROVS=Object.values(m).sort((a,b)=>a.pn.localeCompare(b.pn,'es'));
+  const sel=$('fProv'), v=sel.value;
+  sel.innerHTML='<option value="">Todos los proveedores</option>'+PROVS.map(p=>`<option value="${esc(p.pc)}">${esc(p.pn)} (${p.n})</option>`).join('');
+  sel.value= PROVS.some(p=>p.pc===v)? v : '';
+  corte=j.corte||'';
+}
+const EST={no:'Sin stock',bajo:'Stock bajo',ok:'Con stock',quieto:'Sin venta 30 días'};
+const ORD_EST={no:0,bajo:1,ok:2,quieto:3};
+function filtrar(){
+  const fp=$('fProv').value, fe=$('fEst').value, q=norm($('q').value.trim()).split(/\s+/).filter(Boolean);
+  return P.filter(p=>(!fp||p.pc===fp) && (!fe || (fe==='con'? p.disp>0 : fe==='no'? p.est==='no' : p.est==='bajo')) && q.every(w=>norm(p.cod+' '+p.desc).includes(w)));
+}
+function dibujar(){
+  const fp=$('fProv').value, L=filtrar(), base=P.filter(p=>!fp||p.pc===fp);
+  const prov=PROVS.find(p=>p.pc===fp);
+  $('titulo').textContent= prov? 'Stock · '+prov.pn : 'Stock por proveedor';
+  const c=e=>base.filter(p=>p.est===e).length, con=base.filter(p=>p.disp>0).length, fe=$('fEst').value;
+  $('kpis').innerHTML=[
+    ['','Productos',nf(base.length), prov? 'de '+esc(prov.pn) : `de ${PROVS.length} proveedores`],
+    ['con','Con stock',nf(con),'disponible mayor a 0'],
+    ['no','Sin stock',nf(c('no')),'disponible en 0 o menos'],
+    ['bajo','Stock bajo',nf(c('bajo')),`alcanza para menos de ${BAJO} días`],
+  ].map(k=>`<div class="kpi${fe===k[0]?' act':''}" data-f="${k[0]}"><div class="l">${k[1]}</div><div class="v" style="color:${{'':'#fff',con:'#7CFF6B',no:'#FF8A8A',bajo:'#FFE14D'}[k[0]]}">${k[2]}</div><div class="n">${k[3]}</div></div>`).join('');
+  const k=ORDEN.k, d=ORDEN.dir, val=p=> k==='cod'? null : k==='est'? ORD_EST[p.est] : k==='dias'? (p.dias??1e9) : k==='bul'? (p.bul??-1e9) : p[k];
+  const cmp=(a,b)=> k==='cod'? a.desc.localeCompare(b.desc,'es')*d : ((val(a)-val(b))*d || a.desc.localeCompare(b.desc,'es'));
+  const fila=p=>`<tr><td class="d"><span class="cod">${esc(p.cod)}</span>${esc(p.desc)}</td><td class="r">${nfu(p.dep)}</td><td class="r">${p.pen? nfu(p.pen) : '<span class="gris">—</span>'}</td>
+    <td class="r disp">${nfu(p.disp)}</td><td class="r">${p.bul==null? '<span class="gris">—</span>' : nf(p.bul,1)+` <span class="gris">x${nfu(p.ub)}</span>`}</td><td class="r">${p.v30? nfu(p.v30) : '<span class="gris">0</span>'}</td>
+    <td class="r">${p.dias==null? '<span class="gris">—</span>' : p.dias>=365? '+365' : nf(p.dias)}</td><td><span class="est ${p.est}">${EST[p.est]}</span></td></tr>`;
+  let h='';
+  if(fp){ h=L.slice().sort(cmp).map(fila).join(''); }
+  else{
+    const g={}; for(const p of L) (g[p.pc]||(g[p.pc]=[])).push(p);
+    for(const pv of PROVS){ const ps=g[pv.pc]; if(!ps) continue; const ab=!cerrados.has(pv.pc) && (abiertos.has(pv.pc)||L.length<=60);
+      const sin=ps.filter(p=>p.est==='no').length, bajo=ps.filter(p=>p.est==='bajo').length;
+      h+=`<tr class="prov${ab?' ab':''}" data-p="${esc(pv.pc)}"><td colspan="8"><span class="chev">▶</span> ${esc(pv.pn)} <small>${ps.length} productos · ${sin} sin stock · ${bajo} stock bajo</small></td></tr>`;
+      if(ab) h+=ps.sort(cmp).map(fila).join('');
+    }
+  }
+  $('t').tBodies[0].innerHTML= h || '<tr><td colspan="8" class="vac">Ningún producto con este filtro.</td></tr>';
+  $('cuenta').textContent= fp? `${L.length} productos` : `${L.length} productos · tocá un proveedor para ver sus productos`;
+  $('abrir').hidden=$('cerrar').hidden=!!fp;
+  [...$('t').tHead.rows[0].cells].forEach(th=>{ const kk=th.dataset.k; th.textContent=th.textContent.replace(/ [▲▼]$/,'')+(kk===ORDEN.k?(ORDEN.dir>0?' ▲':' ▼'):''); });
+}
+const fCorte=c=>{ if(!c) return '—'; const t=new Date(c); return isNaN(t)? c : t.toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',',''); };
+async function actualizar(){
+  try{
+    const r=await fetch(RAW+'?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
+    const txt=await r.text(); if(txt!==firma){ firma=txt; cargar(JSON.parse(txt)); dibujar(); }
+    $('vivo').classList.remove('off'); $('vivoTx').textContent='Stock al '+fCorte(corte);
+  }catch(e){ if(primera){ $('vivoTx').textContent='No se pudo leer el stock: '+e.message; } }
+  primera=false;
+  $('pie').innerHTML=`Depósito = unidades en todos los depósitos de Gescom (como Inventario › Stock Actual con Depósito: Todos). Disponible = depósito menos los pedidos cargados que todavía no se facturaron. `
+    +`Días de stock = disponible dividido la venta por día de los últimos 30 días. Stock al ${fCorte(corte)}. El robot lo actualiza cada hora (de 05:20 a 20:20, lunes a sábado) y esta página se refresca sola cada 2 minutos.`;
+}
+function excel(){
+  const L=filtrar().sort((a,b)=>a.pn.localeCompare(b.pn,'es')||a.desc.localeCompare(b.desc,'es'));
+  const rows=[['Proveedor','Código','Producto','Depósito (u.)','Pedidos sin facturar (u.)','Disponible (u.)','Unidades por bulto','Bultos disponibles','Venta 30 días (u.)','Días de stock','Estado']]
+    .concat(L.map(p=>[p.pn,p.cod,p.desc,nfu(p.dep),nfu(p.pen),nfu(p.disp),p.ub||'',p.bul==null?'':nf(p.bul,1),nfu(p.v30),p.dias==null?'':nf(Math.min(p.dias,999)),EST[p.est]]));
+  const csv='﻿'+rows.map(r=>r.map(v=>{ v=String(v); return /[;"\n]/.test(v)? '"'+v.replace(/"/g,'""')+'"' : v; }).join(';')).join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const pv=PROVS.find(p=>p.pc===$('fProv').value); a.download='Stock '+(pv? pv.pn : 'todos los proveedores')+' '+new Date().toISOString().slice(0,10)+'.csv'; a.click();
+}
+['fProv','fEst'].forEach(id=>$(id).addEventListener('change',dibujar)); $('q').addEventListener('input',dibujar); $('dl').addEventListener('click',excel);
+$('kpis').addEventListener('click',e=>{ const k=e.target.closest('.kpi'); if(!k) return; $('fEst').value=k.dataset.f; dibujar(); });
+$('t').addEventListener('click',e=>{ const th=e.target.closest('th[data-k]'); if(th){ const k=th.dataset.k; ORDEN= ORDEN.k===k? {k,dir:-ORDEN.dir} : {k,dir:k==='cod'?1:(k==='dias'||k==='est'?1:-1)}; dibujar(); return; }
+  const tr=e.target.closest('tr.prov'); if(!tr) return; const p=tr.dataset.p; if(tr.classList.contains('ab')){ abiertos.delete(p); cerrados.add(p); } else { abiertos.add(p); cerrados.delete(p); } dibujar(); });
+$('abrir').addEventListener('click',()=>{ cerrados.clear(); PROVS.forEach(p=>abiertos.add(p.pc)); dibujar(); });
+$('cerrar').addEventListener('click',()=>{ abiertos.clear(); PROVS.forEach(p=>cerrados.add(p.pc)); dibujar(); });
+actualizar(); setInterval(actualizar, 2*60e3);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) actualizar(); });
+</script>
+</body>
+</html>
