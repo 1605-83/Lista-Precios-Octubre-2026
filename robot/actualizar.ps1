@@ -127,7 +127,7 @@ if ($FilasJson) {
   $ventas = Consulta "SELECT i.articulo, i.cantidad, COUNT(*) AS n FROM venta_items i JOIN articulos a ON a.codigo = i.articulo JOIN ventas v ON v.id = i.venta_id
           WHERE a.proveedor IN ($lp) AND v.tipo = 'VEN' AND i.cantidad > 0 GROUP BY i.articulo, i.cantidad"
   # Stock actual (como el reporte Inventario > Stock Actual de Gescom con Deposito: Todos): unidades de cada articulo sumando los depositos
-  $stockFilas = @(); $stockCorte = ''
+  $stockFilas = @(); $stockCorte = ''; $stockTodo = @()
   if ($Sufijo -eq '') {
     try {
       # disponible = stock del deposito - pedidos cargados que todavia no se facturaron (pedido de Bruno, 22/10/2026):
@@ -139,6 +139,21 @@ if ($FilasJson) {
           ON p.articulo = s.articulo"
       $stockCorte = [string](@(Consulta "SELECT MAX(actualizado) AS act FROM stock")[0].act)
     } catch { Write-Warning "No se pudo leer el stock: $_" }
+    # Stock de todos los articulos por proveedor, para el tablero stock.html (pedido de Bruno, 07/12/2026):
+    # deposito, pedidos sin facturar y unidades vendidas en los ultimos 30 dias. Sin costos (el repo es publico).
+    # Entran los que tienen stock o pedidos, y los activos con precio en Lista 1 aunque esten en 0
+    try {
+      $stockTodo = @(Consulta "SELECT a.codigo AS articulo, a.descripcion, a.proveedor, pr.nombre AS proveedor_nombre, a.unidades_bulto,
+            COALESCE(s.cant, 0) AS deposito, COALESCE(p.cant, 0) AS pendiente, COALESCE(v.cant, 0) AS v30
+          FROM articulos a LEFT JOIN proveedores pr ON pr.codigo = a.proveedor
+          LEFT JOIN (SELECT articulo, SUM(cantidad) AS cant FROM stock GROUP BY articulo) s ON s.articulo = a.codigo
+          LEFT JOIN (SELECT i.articulo, SUM(i.cantidad * COALESCE(NULLIF(i.factor, 0), 1)) AS cant FROM venta_items i JOIN ventas v ON v.id = i.venta_id
+                     WHERE v.tipo = 'VEN' AND v.estado = 'Pendiente' AND v.etapa <> 'Entrega' AND v.fecha >= date('now', '-30 day') GROUP BY i.articulo) p ON p.articulo = a.codigo
+          LEFT JOIN (SELECT i.articulo, SUM(i.cantidad * COALESCE(NULLIF(i.factor, 0), 1)) AS cant FROM venta_items i JOIN ventas v ON v.id = i.venta_id
+                     WHERE v.tipo = 'VEN' AND v.fecha >= date('now', '-30 day') GROUP BY i.articulo) v ON v.articulo = a.codigo
+          WHERE s.articulo IS NOT NULL OR p.articulo IS NOT NULL
+             OR (COALESCE(a.bloqueado, '0') <> '1' AND a.codigo IN (SELECT articulo FROM precios WHERE lista = '1'))")
+    } catch { Write-Warning "No se pudo leer el stock por proveedor: $_"; $stockTodo = @() }
   }
   $clave = $null
   # copia local de lo leido (tiene costos: nunca dentro del repo), para revisar sin volver a consultar la base
@@ -422,6 +437,14 @@ if ($Sufijo -eq '' -and $stockFilas.Count -gt 50) {   # con menos de 50 filas la
   $uni = [ordered]@{}; foreach ($k in ($hay.Keys | Sort-Object { Orden $_ })) { if ($hay[$k] -ne 0) { $uni[$k] = [math]::Round($hay[$k], 2) } }
   [IO.File]::WriteAllText((Join-Path $Salida 'stock-unidades.json'), (([ordered]@{ corte = $stockCorte; u = $uni } | ConvertTo-Json -Depth 3 -Compress) + "`n"), (New-Object Text.UTF8Encoding $false))
   Write-Host "Stock por articulo: $($uni.Count) articulos con unidades"
+  # stock-proveedores.json: [codigo, descripcion, cod. proveedor, proveedor, unidades por bulto, deposito, pedidos sin facturar, vendido 30 dias]
+  if (@($stockTodo).Count -gt 50) {
+    $fil = @($stockTodo | Sort-Object { ([string]$_.proveedor_nombre).Trim() }, { Orden ([string]$_.articulo).Trim() } | ForEach-Object {
+      ,@(([string]$_.articulo).Trim(), ([string]$_.descripcion).Trim(), ([string]$_.proveedor).Trim(), ([string]$_.proveedor_nombre).Trim(),
+         [math]::Round([double]$_.unidades_bulto, 2), [math]::Round([double]$_.deposito, 2), [math]::Round([double]$_.pendiente, 2), [math]::Round([double]$_.v30, 2)) })
+    [IO.File]::WriteAllText((Join-Path $Salida 'stock-proveedores.json'), (([ordered]@{ corte = $stockCorte; filas = $fil } | ConvertTo-Json -Depth 4 -Compress) + "`n"), (New-Object Text.UTF8Encoding $false))
+    Write-Host "Stock por proveedor: $($fil.Count) articulos"
+  }
 }
 
 $nuevo = [ordered]@{ lista = "LISTA $Lista"; listas = $listas }
