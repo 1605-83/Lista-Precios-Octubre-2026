@@ -121,7 +121,7 @@ function cargar(j){
   P=j.filas.map(f=>{ const [cod,desc,pc,pn,ub,dep,pen,v30]=f, g=GRUPO[String(pn||'').trim().toUpperCase()]; if(!g) return null;
     const disp=dep-pen, ritmo=v30/30, dias= ritmo>0? Math.max(0,disp)/ritmo : null;
     const est= disp<=0? 'no' : dias!=null && dias<BAJO? 'bajo' : v30<=0? 'quieto' : 'ok';
-    return {cod, desc:arreglar(desc), pc:g, pn:NOMBRE_G[g]||g, sub:titulo(arreglar(pn)), multi:(NOMENC[g]||[]).length>1, ub:+ub||0, dep, pen, disp, v30, dias, bul: ub>1? disp/ub : null, est}; }).filter(Boolean);
+    return {cod, desc:arreglar(desc), pc:g, pn:NOMBRE_G[g]||g, sub:titulo(arreglar(pn)), multi:(NOMENC[g]||[]).length>1, ub:+ub||0, dep, pen, disp, v30, dias, bul: ub>1? disp/ub : null, est}; }).filter(p=>p && (+p.dep>0 || +p.pen>0 || +p.v30>0));
   const m={}; for(const p of P) (m[p.pc]||(m[p.pc]={pc:p.pc,pn:p.pn,n:0})).n++;
   PROVS=GRUPOS.map(g=>m[g]).filter(Boolean);
   // OTM y Georgalos juntan varios proveedores: dentro de la empresa se ordenan por proveedor
