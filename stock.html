@@ -112,6 +112,10 @@ let NOMENC={"SOFTYS":["SOFTYS ARGENTINA S.A"],"AYUDIN":["GRUPO AYUDIN ARGENTINA 
 const NOMBRE_G={SOFTYS:'Softys',AYUDIN:'Ayudin',ILOLAY:'Ilolay',GEORGALOS:'Georgalos',RIOSMA:'Riosma',CEPAS:'Cepas',OTM:'OTM'};
 let GRUPO={}; const armarGrupo=()=>{ GRUPO={}; for(const g of GRUPOS) for(const p of (NOMENC[g]||[])) GRUPO[p.trim().toUpperCase()]=g; };
 armarGrupo();
+// unidades por bulto de la lista de precios (datos.json), para los productos que en el stock no traen el bulto (pedido de Bruno, 09/12/2026)
+let UBL={};
+async function leerLista(){ try{ const d=await (await fetch('https://raw.githubusercontent.com/1605-83/Lista-Precios-Octubre-2026/main/datos.json?t='+Date.now(),{cache:'no-store'})).json();
+  for(const l of d.listas||[]) for(const p of l.productos||[]) if(p[3]>1) UBL[String(p[0])]=+p[3]; }catch(e){} }
 async function leerReporte(){
   try{ const html=await (await fetch('https://1605-83.github.io/Reporte-Diario-Ventas/index.html?t='+Date.now(),{cache:'no-store'})).text();
     const m=html.match(/^const CFG = (.*);\s*$/m); if(!m) return; const C=JSON.parse(m[1]);
@@ -121,7 +125,7 @@ function cargar(j){
   P=j.filas.map(f=>{ const [cod,desc,pc,pn,ub,dep,pen,v30]=f, g=GRUPO[String(pn||'').trim().toUpperCase()]; if(!g) return null;
     const disp=dep-pen, ritmo=v30/30, dias= ritmo>0? Math.max(0,disp)/ritmo : null;
     const est= disp<=0? 'no' : dias!=null && dias<BAJO? 'bajo' : v30<=0? 'quieto' : 'ok';
-    return {cod, desc:arreglar(desc), pc:g, pn:NOMBRE_G[g]||g, sub:titulo(arreglar(pn)), multi:(NOMENC[g]||[]).length>1, ub:+ub||0, dep, pen, disp, v30, dias, bul: ub>1? disp/ub : null, est}; }).filter(p=>p && (+p.dep>0 || +p.pen>0 || +p.v30>0));
+    return {cod, desc:arreglar(desc), pc:g, pn:NOMBRE_G[g]||g, sub:titulo(arreglar(pn)), multi:(NOMENC[g]||[]).length>1, ub:(+ub>1? +ub : UBL[String(cod)]||+ub||0), dep, pen, disp, v30, dias, bul: (+ub>1? +ub : UBL[String(cod)]||0)>1? disp/(+ub>1? +ub : UBL[String(cod)]) : null, est}; }).filter(p=>p && (+p.dep>0 || +p.pen>0 || +p.v30>0));
   const m={}; for(const p of P) (m[p.pc]||(m[p.pc]={pc:p.pc,pn:p.pn,n:0})).n++;
   PROVS=GRUPOS.map(g=>m[g]).filter(Boolean);
   // OTM y Georgalos juntan varios proveedores: dentro de la empresa se ordenan por proveedor
@@ -194,7 +198,7 @@ $('t').addEventListener('click',e=>{ const th=e.target.closest('th[data-k]'); if
   const tr=e.target.closest('tr.prov'); if(!tr) return; const p=tr.dataset.p; if(tr.classList.contains('ab')){ abiertos.delete(p); cerrados.add(p); } else { abiertos.add(p); cerrados.delete(p); } dibujar(); });
 $('abrir').addEventListener('click',()=>{ cerrados.clear(); PROVS.forEach(p=>abiertos.add(p.pc)); dibujar(); });
 $('cerrar').addEventListener('click',()=>{ abiertos.clear(); PROVS.forEach(p=>cerrados.add(p.pc)); dibujar(); });
-leerReporte().then(actualizar); setInterval(actualizar, 2*60e3);
+Promise.all([leerReporte(),leerLista()]).then(actualizar); setInterval(actualizar, 2*60e3);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) actualizar(); });
 </script>
 </body>
