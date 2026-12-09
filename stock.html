@@ -82,7 +82,7 @@ tr.prov .chev{display:inline-block;width:1em;transition:transform .15s}tr.prov.a
 
   <h2>Productos <small id="cuenta"></small> <button class="mini" id="abrir" type="button">Abrir todos</button><button class="mini" id="cerrar" type="button">Cerrar todos</button></h2>
   <div class="tw"><table id="t"><thead><tr>
-    <th data-k="cod">Producto</th><th class="r" data-k="dep" title="Unidades en el depósito">Depósito</th><th class="r" data-k="pen" title="Unidades en pedidos cargados que todavía no se facturaron">Pedidos sin facturar</th>
+    <th data-k="cod">Producto</th><th class="r" data-k="dep" title="Stock en el depósito, en bultos (debajo, en unidades)">Depósito (bultos)</th><th class="r" data-k="pen" title="Unidades en pedidos cargados que todavía no se facturaron">Pedidos sin facturar</th>
     <th class="r" data-k="disp" title="Depósito menos pedidos sin facturar">Disponible (u.)</th><th class="r" data-k="bul">Bultos</th><th class="r" data-k="v30">Venta 30 días</th><th class="r" data-k="dias" title="Días que alcanza el disponible al ritmo de venta de los últimos 30 días">Días de stock</th><th data-k="est">Estado</th>
   </tr></thead><tbody></tbody></table></div>
   <p class="pie" id="pie"></p>
@@ -147,9 +147,11 @@ function dibujar(){
     ['no','Sin stock',nf(c('no')),'disponible en 0 o menos'],
     ['bajo','Stock bajo',nf(c('bajo')),`alcanza para menos de ${BAJO} días`],
   ].map(k=>`<div class="kpi${fe===k[0]?' act':''}" data-f="${k[0]}"><div class="l">${k[1]}</div><div class="v" style="color:${{'':'#fff',con:'#7CFF6B',no:'#FF8A8A',bajo:'#FFE14D'}[k[0]]}">${k[2]}</div><div class="n">${k[3]}</div></div>`).join('');
-  const k=ORDEN.k, d=ORDEN.dir, val=p=> k==='cod'? null : k==='est'? ORD_EST[p.est] : k==='dias'? (p.dias??1e9) : k==='bul'? (p.bul??-1e9) : p[k];
+  const k=ORDEN.k, d=ORDEN.dir, val=p=> k==='cod'? null : k==='est'? ORD_EST[p.est] : k==='dias'? (p.dias??1e9) : k==='bul'? (p.bul??-1e9) : k==='dep'? (p.ub>1? p.dep/p.ub : p.dep) : p[k];
   const cmp=(a,b)=> k==="cod"? (a.sub.localeCompare(b.sub,"es")||a.desc.localeCompare(b.desc,"es"))*d : ((val(a)-val(b))*d || a.desc.localeCompare(b.desc,'es'));
-  const fila=p=>`<tr><td class="d"><span class="cod">${esc(p.cod)}</span>${esc(p.desc)}${p.multi? ` <span class="gris" style="font-size:.78em">· ${esc(p.sub)}</span>` : ""}</td><td class="r">${nfu(p.dep)}</td><td class="r">${p.pen? nfu(p.pen) : '<span class="gris">—</span>'}</td>
+  // deposito en bultos (pedido de Bruno, 09/12/2026): bultos grandes y las unidades chicas abajo; sin bulto cargado, en unidades
+  const depB=p=> p.ub>1? `<b>${nf(p.dep/p.ub,1)}</b><span class="gris" style="display:block;font-size:.76em">${nfu(p.dep)} u.</span>` : `${nfu(p.dep)} <span class="gris" style="font-size:.76em">u.</span>`;
+  const fila=p=>`<tr><td class="d"><span class="cod">${esc(p.cod)}</span>${esc(p.desc)}${p.multi? ` <span class="gris" style="font-size:.78em">· ${esc(p.sub)}</span>` : ""}</td><td class="r">${depB(p)}</td><td class="r">${p.pen? nfu(p.pen) : '<span class="gris">—</span>'}</td>
     <td class="r disp">${nfu(p.disp)}</td><td class="r">${p.bul==null? '<span class="gris">—</span>' : nf(p.bul,1)+` <span class="gris">x${nfu(p.ub)}</span>`}</td><td class="r">${p.v30? nfu(p.v30) : '<span class="gris">0</span>'}</td>
     <td class="r">${p.dias==null? '<span class="gris">—</span>' : p.dias>=365? '+365' : nf(p.dias)}</td><td><span class="est ${p.est}">${EST[p.est]}</span></td></tr>`;
   let h='';
@@ -175,13 +177,13 @@ async function actualizar(){
     $('vivo').classList.remove('off'); $('vivoTx').textContent='Stock al '+fCorte(corte);
   }catch(e){ if(primera){ $('vivoTx').textContent='No se pudo leer el stock: '+e.message; } }
   primera=false;
-  $('pie').innerHTML=`Depósito = unidades en todos los depósitos de Gescom (como Inventario › Stock Actual con Depósito: Todos). Disponible = depósito menos los pedidos cargados que todavía no se facturaron. `
+  $('pie').innerHTML=`Depósito = stock en todos los depósitos de Gescom, en bultos (unidades ÷ unidades por bulto; debajo, en unidades) (como Inventario › Stock Actual con Depósito: Todos). Disponible = depósito menos los pedidos cargados que todavía no se facturaron. `
     +`Días de stock = disponible dividido la venta por día de los últimos 30 días. Stock al ${fCorte(corte)}. El robot lo actualiza cada hora (de 05:20 a 20:20, lunes a sábado) y esta página se refresca sola cada 2 minutos.`;
 }
 function excel(){
   const L=filtrar().sort((a,b)=>a.pn.localeCompare(b.pn,'es')||a.desc.localeCompare(b.desc,'es'));
-  const rows=[["Empresa","Proveedor",'Código','Producto','Depósito (u.)','Pedidos sin facturar (u.)','Disponible (u.)','Unidades por bulto','Bultos disponibles','Venta 30 días (u.)','Días de stock','Estado']]
-    .concat(L.map(p=>[p.pn,p.sub,p.cod,p.desc,nfu(p.dep),nfu(p.pen),nfu(p.disp),p.ub||'',p.bul==null?'':nf(p.bul,1),nfu(p.v30),p.dias==null?'':nf(Math.min(p.dias,999)),EST[p.est]]));
+  const rows=[["Empresa","Proveedor",'Código','Producto','Depósito (bultos)','Depósito (u.)','Pedidos sin facturar (u.)','Disponible (u.)','Unidades por bulto','Bultos disponibles','Venta 30 días (u.)','Días de stock','Estado']]
+    .concat(L.map(p=>[p.pn,p.sub,p.cod,p.desc,p.ub>1? nf(p.dep/p.ub,1) : '',nfu(p.dep),nfu(p.pen),nfu(p.disp),p.ub||'',p.bul==null?'':nf(p.bul,1),nfu(p.v30),p.dias==null?'':nf(Math.min(p.dias,999)),EST[p.est]]));
   const csv='﻿'+rows.map(r=>r.map(v=>{ v=String(v); return /[;"\n]/.test(v)? '"'+v.replace(/"/g,'""')+'"' : v; }).join(';')).join('\r\n');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
   const pv=PROVS.find(p=>p.pc===$('fProv').value); a.download="Stock "+(pv? pv.pn : "empresas del reporte")+' '+new Date().toISOString().slice(0,10)+'.csv'; a.click();
