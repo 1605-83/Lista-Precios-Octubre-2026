@@ -225,7 +225,7 @@ const BEBIDAS = [
     ]],
   ]],
 ];
-const FOTOS_V = '2';   // cambiar cuando se reemplazan las fotos
+const FOTOS_V = '3';   // cambiar cuando se reemplazan las fotos
 const fmt = new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:0,maximumFractionDigits:0});
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
