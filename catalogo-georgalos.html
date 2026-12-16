@@ -231,7 +231,7 @@ async function descargarPDF(){
   let SIN = new Set();
   function marcar(){
     document.querySelectorAll('.prod[data-cod]').forEach(c => {
-      const sin = SIN.has(c.dataset.cod), b = c.querySelector('.sinstock');
+      const sin = false /* cartel sin stock desactivado (pedido 16/12/2026) */, b = c.querySelector('.sinstock');
       c.classList.toggle('sinst', sin);
       if(sin && !b){ const d = c.querySelector('.cod'); if(d) d.insertAdjacentHTML('afterend', '<div class="sinstock">Sin stock</div>'); }
       if(!sin && b) b.remove();
